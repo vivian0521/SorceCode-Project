@@ -171,18 +171,19 @@ function keyPressed() {
 
 // 아두이노에서 수신 (13주차): 시작신호 "A" 또는 "가변저항1,가변저항2,pressed"
 function serialEvent() {
-  let str = port.readLine();             // 개행까지의 수신 문자열 읽기
-  if (!str) return;                      // 입력 문자열이 없으면 함수 빠져나가기
-  let s = str.trim();                    // 시작과 끝에 붙은 공백 삭제 (p5.js 2.x는 trim() 없음)
-  let value = s.split(",");              // 콤마로 구분된 문자열을 value 배열에 저장 (2.x는 split() 없음)
-  port.write('B');                       // 송신: 다음 센서값 요청 (핸드셰이킹)
-  connected = true;                      // 한 줄이라도 받았으니 통신 시작
-  if (value.length != 3) return;         // 시작신호('A')인 경우 함수 벗어나기
-  value1 = float(value[0]);              // 가변저항1 (실수로 변환)
-  value2 = float(value[1]);              // 가변저항2
-  if (value[2] === "pressed") {          // 버튼을 누른 순간
-    launchMeteor(random(width), random(100));
+  let msg = port.readLine();             // 개행까지의 수신 문자열 읽기
+  if (!msg) return;                      // 입력 문자열이 없으면 함수 빠져나가기
+  let s = msg.trim();                    // 시작과 끝에 붙은 공백 삭제
+  let value = s.split(",");              // 콤마로 구분된 문자열을 value 배열에 저장
+  if (value.length == 3) {               // 센서값 줄일 때만 값 저장 (시작신호 "A"는 건너뜀)
+    value1 = float(value[0]);            // 가변저항1 (실수로 변환)
+    value2 = float(value[1]);            // 가변저항2
+    if (value[2] === "pressed") {        // 버튼을 누른 순간
+      launchMeteor(random(width), random(100));
+    }
   }
+  connected = true;                      // 한 줄이라도 받았으니 통신 시작
+  port.write('B');                       // 송신: 다음 센서값 요청 (함수 맨 마지막)
 }
 
 function makePortButton() {              // 포트 첫 연결 시 포트 선택 버튼 생성

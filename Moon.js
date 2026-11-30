@@ -1,11 +1,12 @@
-//13주차: 아두이노 -> p5.js 핸드셰이킹 (센서값을 받을 때마다 'B'로 다음 값 요청)
+//14주차: 아두이노 <-> p5.js 양방향 핸드셰이킹 (상대가 요청해야만 데이터 송신, 'B'는 함수 맨 마지막에 송신)
 let port = new p5.WebSerial();  // 시리얼 통신을 위한 객체 생성
-let connected = false;          // 아두이노의 시작신호를 받았는지
 
 let num = 50;
 let starX = [];
 let starY = [];
 let value1 = 0, value2 = 0;  // 가변저항1, 2 수신값 (0~1023)
+let skyLight = 0;            // 아두이노로 보낼 하늘 밝기 (0~1)
+let skyPhase = 2;            // 아두이노로 보낼 시간대 (0~2)
 
 let sunX = 0;
 let sunY = 0;
@@ -25,24 +26,21 @@ function setup() {
   port.getPorts();                       // 포트 사용 가능 여부 확인
   port.on('noport', makePortButton);     // 기존 선택한 포트가 없으면 makePortButton() 호출
   port.on('portavailable', openPort);    // 사용 가능한 포트가 있으면 openPort() 자동 호출
-  port.on('data', serialEvent);          // 수신값이 있으면 serialEvent() 자동 호출
+  port.on('data', serialEvent);          // 수신값이 있으면 serialEvent() 자동 호출, 171줄
 }
 
 function draw() {
   moveSunAndMoon();
   let sunHeight = (300 - sunY) / 250;    // 태양 높이 (-1 ~ 1)
-  let light = getLight(sunHeight);
-  let phase = getPhase(sunHeight);
+  skyLight = getLight(sunHeight);
+  skyPhase = getPhase(sunHeight);
 
-  drawSky(light);
-  drawStars(light);
+  drawSky(skyLight);
+  drawStars(skyLight);
   drawSunAndMoon();
   drawMeteor();
   drawGround();
-  drawText(phase);
-  if (connected) {                       // 시작신호를 받은 뒤부터 송신
-    sendData(light, phase);
-  }
+  drawText(skyPhase);
 }
 
 // 가변저항1: 달의 좌우 위치, 가변저항2: 절반 이상이면 달이 지평선 위(밤), 아니면 아래(낮)
@@ -169,21 +167,24 @@ function keyPressed() {
   }
 }
 
-// 아두이노에서 수신 (13주차): 시작신호 "A" 또는 "가변저항1,가변저항2,pressed"
+// 아두이노에서 수신 (14주차): 시작신호 "A", 하늘 정보 요청 "B", 또는 "가변저항1,가변저항2,pressed"
 function serialEvent() {
   let msg = port.readLine();             // 개행까지의 수신 문자열 읽기
   if (!msg) return;                      // 입력 문자열이 없으면 함수 빠져나가기
   let s = msg.trim();                    // 시작과 끝에 붙은 공백 삭제
   let value = s.split(",");              // 콤마로 구분된 문자열을 value 배열에 저장
-  if (value.length == 3) {               // 센서값 줄일 때만 값 저장 (시작신호 "A"는 건너뜀)
+  if (value.length == 3) {               // 센서값 줄: 값 저장
     value1 = float(value[0]);            // 가변저항1 (실수로 변환)
     value2 = float(value[1]);            // 가변저항2
     if (value[2] === "pressed") {        // 버튼을 누른 순간
       launchMeteor(random(width), random(100));
     }
+  } else {                               // 시작신호 "A" 또는 요청 "B": 하늘 정보 송신
+    sendData(skyLight, skyPhase);        // 76줄, A, Light, Phase 3개 포함
   }
-  connected = true;                      // 한 줄이라도 받았으니 통신 시작
-  port.write('B');                       // 송신: 다음 센서값 요청 (함수 맨 마지막)
+  if (s != "B") {                        // 센서값이나 시작신호를 받았으면
+    port.write('B');                     // 송신: 다음 센서값 요청 (함수 맨 마지막)
+  }
 }
 
 function makePortButton() {              // 포트 첫 연결 시 포트 선택 버튼 생성

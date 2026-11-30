@@ -1,4 +1,4 @@
-//13주차: 아두이노 -> p5.js 핸드셰이킹 (p5.js가 'B'로 요청할 때만 센서값 송신, 11주차 수신 유지)
+//14주차: 아두이노 <-> p5.js 양방향 핸드셰이킹 (상대가 'B'로 요청해야만 데이터 송신)
 #define LED 6
 #define BUTTON 2
 #define VARIABLE_R1 A1
@@ -24,9 +24,9 @@ void setup() {
 void loop() {
   while (Serial.available() > 0) {
     int value = Serial.read();  //수신값 읽기
-    if (value == 'B') {         //p5.js의 요청 신호
+    if (value == 'B') {         //p5.js의 센서값 요청
       sendData();
-    } else if (value == 'A') {  //p5.js의 하늘 정보 (11주차)
+    } else if (value == 'A') {  //p5.js의 하늘 정보
       receiveData();
     }
   }
@@ -41,6 +41,7 @@ void receiveData() {
   int phase = Serial.read();  //시간대 (0 = 낮, 1 = 노을, 2 = 밤)
   analogWrite(LED, light);
   setPhaseColor(phase);
+  Serial.println('B');  //14주차: 다 처리했으니 다음 하늘 정보 요청
 }
 
 //p5.js로 보내기 (12주차): "가변저항1,가변저항2,pressed" 형태의 문자열
